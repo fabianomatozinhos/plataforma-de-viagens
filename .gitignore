@@ -1,0 +1,50 @@
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Segredos e variaveis locais
+.env
+.env.*
+!.env.example
+
+# Node / Vue
+travel-web/node_modules/
+travel-web/dist/
+travel-web/dist-ssr/
+travel-web/*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# PHP / Laravel
+travel-api/vendor/
+travel-api/node_modules/
+travel-api/public/build/
+travel-api/public/hot
+travel-api/public/storage
+travel-api/storage/*.key
+travel-api/storage/pail/
+travel-api/.phpunit.cache/
+travel-api/.phpunit.result.cache
+travel-api/auth.json
+
+# Relatorios e analise
+travel-api/build/logs/
+travel-api/.scannerwork/
+
+# Banco local / volumes auxiliares
+*.sqlite
+*.sqlite3
+
+# Arquivos de runtime
+*.pid
+*.seed
+
+# Relatorios locais de validacao
+MICROSERVICO_ROADMAP.md
+VALIDACAO_REQUISITOS_DESAFIO.md

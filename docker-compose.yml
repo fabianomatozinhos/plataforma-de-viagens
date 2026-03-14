@@ -1,0 +1,166 @@
+services:
+  travel_broker:
+    image: rabbitmq:3.13-management-alpine
+    container_name: travel_broker
+    environment:
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  travel_db:
+    image: postgres:16-alpine
+    container_name: travel_db
+    environment:
+      - POSTGRES_DB=travel
+      - POSTGRES_USER=travel
+      - POSTGRES_PASSWORD=travel
+    volumes:
+      - travel_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U travel -d travel"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  travel_api:
+    build:
+      context: ./travel-api
+      dockerfile: Dockerfile
+    container_name: travel_backend
+    working_dir: /app
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./travel-api:/app
+    environment:
+      - APP_ENV=local
+      - DB_CONNECTION=pgsql
+      - DB_HOST=travel_db
+      - DB_PORT=5432
+      - DB_DATABASE=travel
+      - DB_USERNAME=travel
+      - DB_PASSWORD=travel
+      - QUEUE_CONNECTION=database
+      - LOG_JSON=true
+      - BROKER_DRIVER=rabbitmq
+      - RABBITMQ_HOST=travel_broker
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+      - RABBITMQ_VHOST=/
+      - RABBITMQ_EXCHANGE=travel.events
+      - RABBITMQ_QUEUE=travel.events.queue
+      - RABBITMQ_ROUTING_KEY=travel_order.#
+    command: >
+      sh -lc "
+      [ -f .env ] || cp .env.example .env;
+      composer install;
+      php artisan key:generate --force;
+      php artisan jwt:secret --force;
+      php artisan migrate --force;
+      php artisan serve --host=0.0.0.0 --port=8000
+      "
+    ports:
+      - "18000:8000"
+    depends_on:
+      travel_db:
+        condition: service_healthy
+      travel_broker:
+        condition: service_healthy
+
+  travel_queue:
+    build:
+      context: ./travel-api
+      dockerfile: Dockerfile
+    container_name: travel_queue_worker
+    working_dir: /app
+    volumes:
+      - ./travel-api:/app
+    environment:
+      - APP_ENV=local
+      - DB_CONNECTION=pgsql
+      - DB_HOST=travel_db
+      - DB_PORT=5432
+      - DB_DATABASE=travel
+      - DB_USERNAME=travel
+      - DB_PASSWORD=travel
+      - QUEUE_CONNECTION=database
+      - LOG_JSON=true
+      - BROKER_DRIVER=rabbitmq
+      - RABBITMQ_HOST=travel_broker
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+      - RABBITMQ_VHOST=/
+      - RABBITMQ_EXCHANGE=travel.events
+      - RABBITMQ_QUEUE=travel.events.queue
+      - RABBITMQ_ROUTING_KEY=travel_order.#
+    command: >
+      sh -lc "
+      [ -f .env ] || cp .env.example .env;
+      composer install;
+      php artisan queue:work --tries=1 --sleep=1 --timeout=60
+      "
+    depends_on:
+      travel_db:
+        condition: service_healthy
+      travel_broker:
+        condition: service_healthy
+      travel_api:
+        condition: service_started
+
+  travel_broker_consumer:
+    build:
+      context: ./travel-api
+      dockerfile: Dockerfile
+    container_name: travel_broker_consumer
+    working_dir: /app
+    volumes:
+      - ./travel-api:/app
+    environment:
+      - APP_ENV=local
+      - LOG_JSON=true
+      - BROKER_DRIVER=rabbitmq
+      - RABBITMQ_HOST=travel_broker
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+      - RABBITMQ_VHOST=/
+      - RABBITMQ_EXCHANGE=travel.events
+      - RABBITMQ_QUEUE=travel.events.queue
+      - RABBITMQ_ROUTING_KEY=travel_order.#
+    command: >
+      sh -lc "
+      [ -f .env ] || cp .env.example .env;
+      composer install;
+      php artisan broker:consume
+      "
+    depends_on:
+      travel_broker:
+        condition: service_healthy
+      travel_api:
+        condition: service_started
+
+  travel_portal:
+    image: node:20
+    container_name: corporate_travel_portal
+    working_dir: /app
+    environment:
+      - VITE_PROXY_TARGET=http://travel_api:8000
+    volumes:
+      - ./travel-web:/app
+    command: sh -lc "npm install && npm run dev -- --host 0.0.0.0 --port 5173"
+    ports:
+      - "15173:5173"
+    depends_on:
+      - travel_api
+
+volumes:
+  travel_db_data:
