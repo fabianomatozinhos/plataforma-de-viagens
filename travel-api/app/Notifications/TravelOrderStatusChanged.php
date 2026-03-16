@@ -29,12 +29,15 @@ class TravelOrderStatusChanged extends Notification
      */
     public function toArray(object $notifiable): array
     {
+        $referenceCode = $this->travelOrder->reference_code ?? $this->travelOrder->id;
+
         return [
             'travel_order_id' => $this->travelOrder->id,
+            'travel_order_reference_code' => $referenceCode,
             'status' => $this->travelOrder->status,
             'message' => sprintf(
                 'Seu pedido #%s para %s foi %s.',
-                $this->travelOrder->id,
+                $referenceCode,
                 $this->travelOrder->destination,
                 $this->travelOrder->status
             ),

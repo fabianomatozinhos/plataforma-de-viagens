@@ -19,6 +19,7 @@ use OpenApi\Attributes as OA;
     type: 'object',
     properties: [
         new OA\Property(property: 'id', type: 'string', format: 'uuid', example: '6d3c1978-b3c6-4f24-bdcb-c1c42ec55fc0'),
+        new OA\Property(property: 'reference_code', type: 'string', example: 'PV-8F3KQ9L2'),
         new OA\Property(property: 'user_id', type: 'string', format: 'uuid', example: 'd9a4f026-6022-4910-a90d-4423e5f3ec0f'),
         new OA\Property(property: 'requester_name', type: 'string', example: 'Maria Silva'),
         new OA\Property(property: 'destination', type: 'string', example: 'Sao Paulo'),

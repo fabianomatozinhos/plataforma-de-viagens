@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class TravelOrder extends Model
 {
@@ -17,6 +18,7 @@ class TravelOrder extends Model
     public const STATUS_CANCELED = TravelOrderStatus::CANCELED->value;
 
     protected $fillable = [
+        'reference_code',
         'requester_name',
         'destination',
         'departure_date',
@@ -24,6 +26,15 @@ class TravelOrder extends Model
         'status',
         'user_id',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $travelOrder): void {
+            if (! $travelOrder->reference_code) {
+                $travelOrder->reference_code = self::generateReferenceCode();
+            }
+        });
+    }
 
     protected function casts(): array
     {
@@ -36,5 +47,14 @@ class TravelOrder extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    private static function generateReferenceCode(): string
+    {
+        do {
+            $referenceCode = 'PV-'.Str::upper(Str::random(8));
+        } while (self::query()->where('reference_code', $referenceCode)->exists());
+
+        return $referenceCode;
     }
 }
