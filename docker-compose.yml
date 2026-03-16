@@ -65,10 +65,16 @@ services:
       php artisan key:generate --force;
       php artisan jwt:secret --force;
       php artisan migrate --force;
+      php artisan db:seed --force;
       php artisan serve --host=0.0.0.0 --port=8000
       "
     ports:
       - "18000:8000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     depends_on:
       travel_db:
         condition: service_healthy
@@ -114,7 +120,7 @@ services:
       travel_broker:
         condition: service_healthy
       travel_api:
-        condition: service_started
+        condition: service_healthy
 
   travel_broker_consumer:
     build:
@@ -126,6 +132,12 @@ services:
       - ./travel-api:/app
     environment:
       - APP_ENV=local
+      - DB_CONNECTION=pgsql
+      - DB_HOST=travel_db
+      - DB_PORT=5432
+      - DB_DATABASE=travel
+      - DB_USERNAME=travel
+      - DB_PASSWORD=travel
       - LOG_JSON=true
       - BROKER_DRIVER=rabbitmq
       - RABBITMQ_HOST=travel_broker
@@ -146,7 +158,7 @@ services:
       travel_broker:
         condition: service_healthy
       travel_api:
-        condition: service_started
+        condition: service_healthy
 
   travel_portal:
     image: node:20
